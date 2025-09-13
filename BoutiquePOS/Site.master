@@ -1,0 +1,347 @@
+<%@ Master Language="C#" AutoEventWireup="true" CodeBehind="Site.master.cs" Inherits="BoutiquePOS.SiteMaster" %>
+<!DOCTYPE html>
+<html>
+<head runat="server">
+    <title><asp:ContentPlaceHolder ID="TitleContent" runat="server" /></title>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <!-- Materialize CSS & Icons -->
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet" />
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/materialize/1.0.0/css/materialize.min.css" rel="stylesheet" />
+
+    <!-- Page-level head injections -->
+    <asp:ContentPlaceHolder ID="HeadContent" runat="server" />
+
+    <style>
+        /* ===== Branding & layout ===== */
+        :root {
+            --brand-primary:#00695c;    /* teal darken-3 */
+            --brand-secondary:#1e88e5;  /* blue darken-1 */
+            --brand-accent:#00bfa5;     /* teal accent-4 */
+            --sidebar-width: 270px;
+        }
+        body { background: #f8fafb; }
+
+        /* top app bar with subtle gradient */
+        .app-bar {
+            background: linear-gradient(90deg, var(--brand-primary), var(--brand-secondary));
+            box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+        }
+        .brand-logo {
+            font-weight: 700;
+            letter-spacing: .3px;
+        }
+
+        /* fixed sidenav (desktop/tablet) */
+        .sidenav.sidenav-fixed {
+            width: var(--sidebar-width);
+            padding-top: 12px;
+            background: #ffffff;
+            border-right: 1px solid rgba(0,0,0,0.06);
+        }
+        .sidenav .user-view {
+            background: linear-gradient(135deg, #009688, #26a69a);
+        }
+        .sidenav .menu-title {
+            padding: 14px 24px 8px;
+            font-size: .85rem;
+            font-weight: 600;
+            color: #78909c;
+            text-transform: uppercase;
+        }
+        .sidenav a {
+            color: #424242;
+            font-weight: 500;
+        }
+        .sidenav a .material-icons {
+            margin-right: 14px;
+            opacity: .9;
+        }
+        .sidenav a.active,
+        .sidenav a:hover {
+            background: rgba(0,191,165,0.10);
+            color: var(--brand-primary);
+        }
+        /* Fullscreen mode for Register: hide global chrome */
+body.register-fullscreen .app-bar { display: none !important; }
+body.register-fullscreen .sidenav,
+body.register-fullscreen .sidenav.sidenav-fixed { display: none !important; }
+
+/* Remove the sidebar offset when fullscreen on desktop */
+@media (min-width: 993px) {
+  body.register-fullscreen main.page-wrap { margin-left: 0 !important; }
+}
+
+/* Optional: shrink footer too (or hide it) */
+body.register-fullscreen footer.page-footer { display: none !important; }
+
+
+        /* main content pushed by fixed sidenav */
+        @media (min-width: 993px) {
+            main.page-wrap {
+                margin-left: var(--sidebar-width);
+                padding: 24px;
+            }
+        }
+        @media (max-width: 992px) {
+            main.page-wrap {
+                padding: 16px;
+            }
+        }
+
+        /* cards & surface polish */
+        .card {
+            border-radius: 14px;
+            box-shadow: 0 10px 24px rgba(0,0,0,0.06);
+        }
+
+        /* footer */
+        footer.page-footer {
+            margin-left: 0;
+            background: #004d40; /* teal darken-4 */
+        }
+        @media (min-width: 993px) {
+            footer.page-footer {
+                margin-left: var(--sidebar-width);
+            }
+        }
+
+        /* helper: subtle badge chip */
+        .chip.badge-chip {
+            background: rgba(0,191,165,.12);
+            color: #00695c;
+            font-weight: 600;
+        }
+
+        /* app bar actions */
+        .app-actions .btn-flat {
+            color: #fff;
+            opacity: .95;
+            font-weight: 600;
+        }
+        .app-actions .btn-flat:hover { opacity: 1; }
+    </style>
+</head>
+<body>
+    <form id="form1" runat="server">
+
+        <!-- ===== Top App Bar ===== -->
+        <nav class="app-bar">
+            <div class="nav-wrapper">
+                <a href="#" data-target="mobile-nav" class="sidenav-trigger show-on-medium-and-down" aria-label="Open Menu">
+                    <i class="material-icons">menu</i>
+                </a>
+                <a href="Default.aspx" class="brand-logo" style="padding-left:16px;">Boutique POS</a>
+
+                <!-- Right actions -->
+                <ul class="right app-actions hide-on-small-only" style="padding-right:10px;">
+                    <li>
+                        <a class="btn-flat dropdown-trigger" href="#!" data-target="shop-switch">
+                            <i class="material-icons left">store</i>Shop: MAIN<i class="material-icons right">expand_more</i>
+                        </a>
+                    </li>
+                    <li>
+                        <a class="btn-flat dropdown-trigger" href="#!" data-target="user-menu">
+                            <i class="material-icons left">account_circle</i>Admin<i class="material-icons right">expand_more</i>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </nav>
+
+        <!-- Shop switch dropdown -->
+        <ul id="shop-switch" class="dropdown-content">
+            <li><a href="#!"><i class="material-icons">store</i>MAIN</a></li>
+            <li><a href="#!"><i class="material-icons">store</i>OUTLET-1</a></li>
+            <li class="divider" tabindex="-1"></li>
+            <li><a href="#!"><i class="material-icons">add_business</i>Manage Shops</a></li>
+        </ul>
+
+        <!-- User dropdown -->
+        <ul id="user-menu" class="dropdown-content">
+            <li><a href="#!"><i class="material-icons">person</i>Profile</a></li>
+            <li><a href="#!"><i class="material-icons">event</i>Shifts</a></li>
+            <li class="divider" tabindex="-1"></li>
+            <li><a href="#!"><i class="material-icons">logout</i>Sign out</a></li>
+        </ul>
+
+        <!-- ===== Sidebar (fixed on desktop, slide-out on mobile) ===== -->
+        <ul id="mobile-nav" class="sidenav">
+            <li>
+                <div class="user-view">
+                    <div class="background"></div>
+                    <a href="#user"><img class="circle" src="https://i.pravatar.cc/100?img=3" alt="User"/></a>
+                    <a href="#name"><span class="white-text name">Admin</span></a>
+                    <a href="#email"><span class="white-text email">admin@example.com</span></a>
+                </div>
+            </li>
+
+            <li class="menu-title">Point of Sale</li>
+            <li><a href="PosRegister.aspx" class="waves-effect"><i class="material-icons">point_of_sale</i>Register</a></li>
+            <li><a href="Returns.aspx" class="waves-effect"><i class="material-icons">assignment_return</i>Returns</a></li>
+            <li><a href="Shifts.aspx" class="waves-effect"><i class="material-icons">payments</i>Shifts & Cash</a></li>
+
+            <li class="menu-title">Catalog & Inventory</li>
+            <li><a href="Products.aspx" class="waves-effect"><i class="material-icons">inventory_2</i>Products</a></li>
+            <li><a href="Promotions.aspx" class="waves-effect"><i class="material-icons">sell</i>Promotions</a></li>
+            <li><a href="Inventory.aspx" class="waves-effect"><i class="material-icons">inventory</i>Inventory</a></li>
+            <li><a href="Purchasing.aspx" class="waves-effect"><i class="material-icons">local_shipping</i>Purchasing</a></li>
+
+            <li class="menu-title">Customers & CRM</li>
+            <li><a href="Customers.aspx" class="waves-effect"><i class="material-icons">group</i>Customers</a></li>
+            <li><a href="Loyalty.aspx" class="waves-effect"><i class="material-icons">stars</i>Loyalty</a></li>
+            <li><a href="GiftCards.aspx" class="waves-effect"><i class="material-icons">card_giftcard</i>Gift Cards</a></li>
+
+            <li class="menu-title">Reports & Settings</li>
+            <li><a href="Reports.aspx" class="waves-effect"><i class="material-icons">insights</i>Reports</a></li>
+            <li><a href="Users.aspx" class="waves-effect"><i class="material-icons">admin_panel_settings</i>Users & Roles</a></li>
+            <li><a href="Settings.aspx" class="waves-effect"><i class="material-icons">settings</i>Settings</a></li>
+
+            <li style="margin:12px 20px;">
+                <span class="chip badge-chip">v1.0 • Multi-Shop</span>
+            </li>
+        </ul>
+
+        <!-- Fixed desktop sidebar mirrors the mobile sidenav -->
+        <ul class="sidenav sidenav-fixed hide-on-med-and-down">
+            <li>
+                <div class="user-view">
+                    <div class="background"></div>
+                    <a href="#user"><img class="circle" src="https://i.pravatar.cc/100?img=3" alt="User"/></a>
+                    <a href="#name"><span class="white-text name">Admin</span></a>
+                    <a href="#email"><span class="white-text email">admin@example.com</span></a>
+                </div>
+            </li>
+
+            <li class="menu-title">Point of Sale</li>
+            <li><a href="PosRegister.aspx" class="waves-effect"><i class="material-icons">point_of_sale</i>Register</a></li>
+            <li><a href="Returns.aspx" class="waves-effect"><i class="material-icons">assignment_return</i>Returns</a></li>
+            <li><a href="Shifts.aspx" class="waves-effect"><i class="material-icons">payments</i>Shifts & Cash</a></li>
+
+            <li class="menu-title">Catalog & Inventory</li>
+            <li><a href="Products.aspx" class="waves-effect"><i class="material-icons">inventory_2</i>Products</a></li>
+            <li><a href="Promotions.aspx" class="waves-effect"><i class="material-icons">sell</i>Promotions</a></li>
+            <li><a href="Inventory.aspx" class="waves-effect"><i class="material-icons">inventory</i>Inventory</a></li>
+            <li><a href="Purchasing.aspx" class="waves-effect"><i class="material-icons">local_shipping</i>Purchasing</a></li>
+
+            <li class="menu-title">Customers & CRM</li>
+            <li><a href="Customers.aspx" class="waves-effect"><i class="material-icons">group</i>Customers</a></li>
+            <li><a href="Loyalty.aspx" class="waves-effect"><i class="material-icons">stars</i>Loyalty</a></li>
+            <li><a href="GiftCards.aspx" class="waves-effect"><i class="material-icons">card_giftcard</i>Gift Cards</a></li>
+
+            <li class="menu-title">Reports & Settings</li>
+            <li><a href="Reports.aspx" class="waves-effect"><i class="material-icons">insights</i>Reports</a></li>
+            <li><a href="Users.aspx" class="waves-effect"><i class="material-icons">admin_panel_settings</i>Users & Roles</a></li>
+            <li><a href="Settings.aspx" class="waves-effect"><i class="material-icons">settings</i>Settings</a></li>
+
+            <li class="menu-title">Receipt Tools</li>
+<li><a href="ReceiptSettings.aspx" class="waves-effect"><i class="material-icons">tune</i>Receipt Settings</a></li>
+<li><a class="waves-effect modal-trigger" href="#modal-quick-print"><i class="material-icons">print</i>Quick Print</a></li>
+
+            <li style="margin:12px 20px;">
+                <span class="chip badge-chip">v1.0 • Multi-Shop</span>
+            </li>
+        </ul>
+
+        <!-- ===== Main Content ===== -->
+        <main class="page-wrap">
+            <asp:ContentPlaceHolder ID="MainContent" runat="server" />
+        </main>
+
+        <!-- ===== Footer ===== -->
+        <footer class="page-footer">
+            <div class="container">
+                <div class="row" style="margin-bottom:0;">
+                    <div class="col s12 m6">
+                        <p class="grey-text text-lighten-4" style="margin:0;">
+                            © <%: DateTime.UtcNow.Year %> Boutique POS
+                        </p>
+                    </div>
+                    <div class="col s12 m6 right-align">
+                        <a class="grey-text text-lighten-3" href="Reports.aspx"><i class="material-icons tiny">insights</i> Reports</a>
+                        &nbsp;|&nbsp;
+                        <a class="grey-text text-lighten-3" href="Settings.aspx"><i class="material-icons tiny">settings</i> Settings</a>
+                    </div>
+                </div>
+            </div>
+        </footer>
+        <!-- Quick Print Modal -->
+<div id="modal-quick-print" class="modal">
+  <div class="modal-content">
+    <h5><i class="material-icons left">print</i>Quick Print Receipt</h5>
+    <div class="row" style="margin-top:12px;">
+      <div class="input-field col s12 m6">
+        <i class="material-icons prefix">receipt_long</i>
+        <input id="qp-saleid" type="number" min="1" placeholder="Enter SaleId (e.g., 123)" />
+        <label for="qp-saleid" class="active">SaleId</label>
+        <span class="helper-text">Opens Receipt.aspx in a new tab and triggers the browser’s print dialog.</span>
+      </div>
+    </div>
+  </div>
+  <div class="modal-footer">
+    <a href="#!" class="modal-close btn-flat">Close</a>
+    <a href="#!" id="qp-open" class="btn teal">Open Receipt</a>
+  </div>
+</div>
+
+    </form>
+
+    <!-- Scripts -->
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/materialize/1.0.0/js/materialize.min.js"></script>
+    <script>
+
+            document.addEventListener('DOMContentLoaded', function () {
+    // existing inits...
+    var sidenavs = document.querySelectorAll('.sidenav');
+            M.Sidenav.init(sidenavs, {edge: 'left' });
+
+            var dds = document.querySelectorAll('.dropdown-trigger');
+            M.Dropdown.init(dds, {alignment: 'right', constrainWidth: false, coverTrigger: false });
+
+            // Highlight active nav
+            var path = (window.location.pathname || '').toLowerCase();
+            document.querySelectorAll('.sidenav a[href]').forEach(function (a) {
+      var href = (a.getAttribute('href') || '').toLowerCase();
+      if (href && path.indexOf(href) >= 0) a.classList.add('active');
+    });
+
+            // --- NEW: Quick Print modal
+            var modals = document.querySelectorAll('.modal');
+            M.Modal.init(modals);
+
+            var btnOpen = document.getElementById('qp-open');
+            if (btnOpen) {
+                btnOpen.addEventListener('click', function () {
+                    var saleId = (document.getElementById('qp-saleid') || {}).value;
+                    if (!saleId || parseInt(saleId, 10) <= 0) {
+                        M.toast({ html: 'Please enter a valid SaleId', displayLength: 2000 });
+                        return;
+                    }
+                    var url = 'Receipt.aspx?sid=' + encodeURIComponent(saleId);
+                    window.open(url, '_blank');
+                });
+    }
+  });
+  
+
+        document.addEventListener('DOMContentLoaded', function () {
+            // sidenav (mobile)
+            var sidenavs = document.querySelectorAll('.sidenav');
+            M.Sidenav.init(sidenavs, { edge: 'left' });
+
+            // dropdowns (app bar)
+            var dds = document.querySelectorAll('.dropdown-trigger');
+            M.Dropdown.init(dds, { alignment: 'right', constrainWidth: false, coverTrigger: false });
+
+            // mark current link active based on URL
+            var path = window.location.pathname.toLowerCase();
+            document.querySelectorAll('.sidenav a[href]').forEach(function (a) {
+                var href = a.getAttribute('href') || '';
+                if (href && path.indexOf(href.toLowerCase()) >= 0) {
+                    a.classList.add('active');
+                }
+            });
+        });
+    </script>
+</body>
+</html>
