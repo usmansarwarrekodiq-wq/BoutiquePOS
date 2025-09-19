@@ -15,6 +15,24 @@ namespace BoutiquePOS.Web
     {
 
         /// <summary>
+        /// ScriptManagerProxy1 control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.ScriptManagerProxy ScriptManagerProxy1;
+
+        /// <summary>
+        /// UpMain control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.UpdatePanel UpMain;
+
+        /// <summary>
         /// Mv control.
         /// </summary>
         /// <remarks>
@@ -33,6 +51,15 @@ namespace BoutiquePOS.Web
         protected global::System.Web.UI.WebControls.View VwItems;
 
         /// <summary>
+        /// UpCart control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.UpdatePanel UpCart;
+
+        /// <summary>
         /// LblShopName control.
         /// </summary>
         /// <remarks>
@@ -42,13 +69,13 @@ namespace BoutiquePOS.Web
         protected global::System.Web.UI.WebControls.Label LblShopName;
 
         /// <summary>
-        /// TxtBarcode control.
+        /// HfVariantId control.
         /// </summary>
         /// <remarks>
         /// Auto-generated field.
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
-        protected global::System.Web.UI.WebControls.TextBox TxtBarcode;
+        protected global::System.Web.UI.WebControls.HiddenField HfVariantId;
 
         /// <summary>
         /// TxtQty control.
@@ -67,15 +94,6 @@ namespace BoutiquePOS.Web
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
         protected global::System.Web.UI.WebControls.Button BtnAdd;
-
-        /// <summary>
-        /// BtnClear control.
-        /// </summary>
-        /// <remarks>
-        /// Auto-generated field.
-        /// To modify move field declaration from designer file to code-behind file.
-        /// </remarks>
-        protected global::System.Web.UI.WebControls.Button BtnClear;
 
         /// <summary>
         /// GridCart control.
@@ -139,6 +157,15 @@ namespace BoutiquePOS.Web
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
         protected global::System.Web.UI.WebControls.Button BtnProceed;
+
+        /// <summary>
+        /// BtnClear control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Button BtnClear;
 
         /// <summary>
         /// LblInfo control.
@@ -211,6 +238,15 @@ namespace BoutiquePOS.Web
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
         protected global::System.Web.UI.WebControls.View VwPay;
+
+        /// <summary>
+        /// UpPay control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.UpdatePanel UpPay;
 
         /// <summary>
         /// GridSummary control.
@@ -391,5 +427,41 @@ namespace BoutiquePOS.Web
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
         protected global::System.Web.UI.WebControls.Label LblHeldEmpty2;
+
+        /// <summary>
+        /// ddlCustPts control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.DropDownList ddlCustPts;
+
+        /// <summary>
+        /// ddlShopPts control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.DropDownList ddlShopPts;
+
+        /// <summary>
+        /// btnCheckPts control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Button btnCheckPts;
+
+        /// <summary>
+        /// lblPtsResult control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Label lblPtsResult;
     }
 }

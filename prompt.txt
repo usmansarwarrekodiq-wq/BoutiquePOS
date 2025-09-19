@@ -1,0 +1,158 @@
+TITLE: Generate missing POS WebForms (ASP.NET, C#5) from my project & DB
+
+INSTRUCTIONS FOR CHATGPT (follow exactly):
+
+Understand my project from the uploads
+
+Parse database.sql and list entities/tables relevant to a POS (shops, payment methods, products, variants, customers, tax rates, registers, users/roles, suppliers, purchase orders, stock/transactions, gift cards, promotions, receipt templates/settings, stock transfers, supplier returns, receipts, loyalty, etc.).
+
+Inspect my existing ASP.NET Web Forms files (e.g., PosRegister.aspx, Site.master) to copy my structure:
+
+Web Forms + C# 5 (no C#6 features, no using static, no string interpolation).
+
+Master page (Site.master) with ScriptManager on master and ScriptManagerProxy + UpdatePanel on pages.
+
+Keep my master design unchanged. The top menu shows only user name and shop name (labels), and all navigation links live in the side nav.
+
+Materialize CSS/JS already included from master; use it for responsive UI.
+
+Note any helper used for DB connections (e.g., Db.GetConnection() in namespace similar to my project). Use it.
+
+Create CRUD pages only for entities not already implemented
+
+For each missing entity, generate exactly two blocks per page:
+(A) PageName.aspx (Materialize layout, inputs, validators, GridView, UpdatePanel, ScriptManagerProxy).
+(B) PageName.aspx.cs (C# 5 code-behind, using Db.GetConnection(); CRUD with parameterized queries; CreatedAtUtc/UpdatedAtUtc via SYSUTCDATETIME(); friendly duplicate-key handling on 2627/2601).
+
+Validation: use WebForms validators; if jQuery mapping might not be present, set in Page_Init:
+
+this.UnobtrusiveValidationMode = System.Web.UI.UnobtrusiveValidationMode.None;
+
+
+UI rules:
+
+Materialize inputs, labels, switches; call M.updateTextFields() after partial postbacks.
+
+Use a small Toast(string message) helper that calls M.toast({html: ...}).
+
+Keep forms concise: required fields only; exact column names from the DB.
+
+Grid: responsive-table, paging, select-to-edit pattern.
+
+Schema alignment
+
+Do not invent columns. Match column names/types from database.sql.
+
+If a suggested UI field doesn’t exist in DB, omit it (don’t ALTER TABLE unless I ask).
+
+Respect existing uniqueness (e.g., Code unique), FKs (if present), defaults, and UTC timestamps.
+
+Master page integration (don’t redesign it)
+
+Do not change master page styling/structure.
+
+Output a small sidenav snippet (just <li><a ...> items) for the new pages only so I can paste them into my existing sidenav.
+
+Output two label IDs I can add to my top bar: LblUser, LblShop.
+
+Output a tiny Page_Load snippet for Site.master.cs that sets those labels from Session["UserName"] | ["UserId"] and Session["ShopName"] | ["ShopId"].
+
+No other master changes.
+
+Coding style & constraints
+
+Language: C# 5 only.
+
+Namespaces: follow the pattern you detect from my project (e.g., BoutiquePOS.Web, BoutiquePOS.Data).
+
+DB access: using (SqlConnection con = Db.GetConnection()).
+
+All queries parameterized; surface friendly messages for FK delete failures.
+
+Each page uses: ScriptManagerProxy, one main UpdatePanel, ValidationSummary (Materialize-compatible), and a search box for the grid.
+
+Output format
+
+For each generated page:
+1) PageName.aspx block
+2) PageName.aspx.cs block
+
+After all pages, output:
+A) “Sidenav additions”: only the <li><a> lines for the new pages.
+B) “Top bar labels”: the two <asp:Label> lines (LblUser, LblShop).
+C) “Site.master.cs snippet”: just the Page_Load code to set those labels (don’t include any other master code).
+
+Keep everything ready to paste.
+
+Start now
+
+First, list which CRUD pages already exist vs which are missing.
+
+Then generate pages for the missing ones, in this order if applicable: Products & Variants, Customers, Tax Rates, Receipt Settings/Templates, Suppliers, Purchase Orders, Stock / Stock Transactions, Gift Cards, Promotions, Registers, Users & Roles, Stock Transfers, Supplier Returns, Receipts, Loyalty.
+
+If any entity depends on another (FK), generate the parent first.
+
+Notes you can rely on (from my current project):
+
+Site.master has ScriptManager and content placeholders; don’t change its layout—just provide the two labels and a sidenav link list for me to paste.
+
+My register page (PosRegister.aspx) already uses ScriptManagerProxy and UpdatePanel; match that pattern for new pages.
+ScriptManagerProxy can be add in MainContent in forms 
+Use the actual column names from my uploaded database.sql when building CRUD (no invented fields).
+create all form with Materialize + icons pattern
+one form at a time and write code dont create 
+and in asp use codebehind not codefile
+also use   Db.EnsureOpen(con) insted of con.open;
+
+also check masterpage does master page hass all pages?
+remember this as well in any form any data is used that is already in database use dropdown withautofill like custimer name , gift ,coupan ,product or any data that is like this
+add notes so user can understand
+
+icons overlaping  issue is there make sure for next form solve that issue 
+
+i want quick help for all forms 
+  <!-- Quick help -->
+  <div class="row">
+      <div class="col s12 m7">
+          <div class="card">
+              <div class="card-content">
+                  <span class="card-title"><i class="material-icons left">help_outline</i>How to use</span>
+                  <ol class="grey-text text-darken-1" style="padding-left:18px">
+                      <li>(Optional) Choose a <b>Preset</b> and click <b>Apply</b> to auto-fill.</li>
+                      <li>For <b>Group</b>: either select an existing Group or type a <b>New Group</b>.</li>
+                      <li>For <b>Key</b>: either select an existing Key (suggested list can be filtered by Group) or type a <b>New Key</b>.</li>
+                      <li>Edit <b>Description</b> (optional), then click <b>Save</b>.</li>
+                      <li>Use the grid on the right to <b>select-to-edit</b> existing permissions; use search to filter.</li>
+                  </ol>
+                  <small class="grey-text">Note: Key must be unique. Deleting a permission that’s assigned to a role will fail due to FK constraints.</small>
+              </div>
+          </div>
+      </div>
+  </div>
+  like this
+  Sales Summary (by date/shop/register/cashier; totals, tax, discounts)
+
+Sales by Product / Variant / Category
+
+Tax Summary (period totals by TaxRate)
+
+Payments Breakdown (by PaymentMethod; cash vs non-cash; over/short by shift)
+
+Stock On Hand & Valuation (by shop; exportable; low-stock threshold)
+
+Stock Movements (date-ranged from StockTxn)
+
+Purchase Orders (open/received; supplier performance)
+
+Gift Cards (balances, expiries, transactions)
+
+Loyalty (points earned/redeemed; tiers; customer activity)
+
+Returns Analysis (customer returns, supplier returns)
+
+Z-Read / X-Read per Shift/Register
+
+
+
+
+date is not fetching from calanderin any report also show last weak by default in all and csv export not working in all 

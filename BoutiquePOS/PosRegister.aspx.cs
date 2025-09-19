@@ -1,7 +1,10 @@
 ﻿using System;
 using System.Data;
 using System.Data.SqlClient;
+using System.Web.UI;                 // <-- for ScriptManager.RegisterStartupScript
 using System.Web.UI.WebControls;
+using System.Web.Services;          // <-- for [WebMethod]
+using System.Collections.Generic;   // <-- for List<>
 using BoutiquePOS.Data;
 using BoutiquePOS.Data.Repositories;
 
@@ -17,7 +20,87 @@ namespace BoutiquePOS.Web
             get { return (int)(Session["SaleId"] ?? 0); }
             set { Session["SaleId"] = value; }
         }
+        private void BindCustomersPts()
+        {
+            ddlCustPts.Items.Clear();
+            ddlCustPts.Items.Add(new System.Web.UI.WebControls.ListItem("-- Select Customer --", ""));
+            using (SqlConnection con = Db.GetConnection())
+            using (SqlCommand cmd = new SqlCommand(@"
+SELECT TOP 500 CustomerId,
+       (FirstName + ' ' + LastName + 
+        CASE WHEN Email IS NULL THEN '' ELSE ' (' + Email + ')' END) AS Display
+FROM dbo.Customer
+WHERE IsActive=1
+ORDER BY FirstName, LastName;", con))
+            {
+                Db.EnsureOpen(con);
+                using (SqlDataReader r = cmd.ExecuteReader())
+                {
+                    while (r.Read())
+                    {
+                        ddlCustPts.Items.Add(new System.Web.UI.WebControls.ListItem(
+                            Convert.ToString(r["Display"]), Convert.ToString(r["CustomerId"])
+                        ));
+                    }
+                }
+            }
+        }
 
+        private void BindShopsPts()
+        {
+            ddlShopPts.Items.Clear();
+            ddlShopPts.Items.Add(new System.Web.UI.WebControls.ListItem("-- Global --", ""));
+            using (SqlConnection con = Db.GetConnection())
+            using (SqlCommand cmd = new SqlCommand("SELECT ShopId, Name FROM dbo.Shop WHERE IsActive=1 ORDER BY Name;", con))
+            {
+                Db.EnsureOpen(con);
+                using (SqlDataReader r = cmd.ExecuteReader())
+                {
+                    while (r.Read())
+                    {
+                        ddlShopPts.Items.Add(new System.Web.UI.WebControls.ListItem(
+                            Convert.ToString(r["Name"]), Convert.ToString(r["ShopId"])
+                        ));
+                    }
+                }
+            }
+        }
+
+        protected void btnCheckPts_Click(object sender, EventArgs e)
+        {
+            if (string.IsNullOrEmpty(ddlCustPts.SelectedValue))
+            {
+                lblPtsResult.Text = "Please select a customer.";
+                return;
+            }
+            int customerId = Convert.ToInt32(ddlCustPts.SelectedValue);
+
+            int? shopId = null;
+            if (!string.IsNullOrEmpty(ddlShopPts.SelectedValue))
+                shopId = Convert.ToInt32(ddlShopPts.SelectedValue);
+
+            decimal? pts = PointsHelper.GetCustomerPoints(customerId, shopId);
+            if (pts.HasValue)
+                lblPtsResult.Text = "Points Balance: " + pts.Value.ToString("0.####");
+            else
+                lblPtsResult.Text = "No loyalty account found (for this shop/global).";
+
+            // Re-init Materialize labels/selects after async postback if inside UpdatePanel
+            MInit();
+        }
+
+        private void MInit()
+        {
+            string js = @"
+try{
+  if(window.M && M.updateTextFields){ M.updateTextFields(); }
+  if(window.M && M.FormSelect){
+    var elems = document.querySelectorAll('select');
+    M.FormSelect.init(elems);
+  }
+}catch(_){ }";
+            ScriptManager.RegisterStartupScript(this, GetType(), "mInitPts" + DateTime.UtcNow.Ticks, js, true);
+        }
         protected void Page_Load(object sender, EventArgs e)
         {
             if (!IsPostBack)
@@ -37,7 +120,11 @@ namespace BoutiquePOS.Web
                 EnsureOpenSale();
                 BindCartAndTotals();
                 BindHeldBar();
+                LblShopName.Text = "Shop: " + ParseInt(TxtShopId.Text, 1);
                 ShowItemsView();
+                UpMain.Update();
+                BindShopsPts();
+                BindCustomersPts();
             }
         }
 
@@ -63,7 +150,107 @@ namespace BoutiquePOS.Web
             LblInfo.Text = $"New sale started: {docNo}";
         }
 
-        // ---------- ITEMS VIEW ----------
+        // ===== Autocomplete WebMethod =====
+        public class SearchItem
+        {
+            public string Label { get; set; }
+            public int VariantId { get; set; }
+        }
+        // --- STOCK HELPERS ---
+        private decimal GetOnHand(int shopId, int variantId)
+        {
+            using (var conn = Db.GetConnection())
+            using (var cmd = new SqlCommand(
+                "SELECT ISNULL(OnHand,0) FROM dbo.Stock WHERE ShopId=@s AND VariantId=@v", conn))
+            {
+                cmd.Parameters.AddWithValue("@s", shopId);
+                cmd.Parameters.AddWithValue("@v", variantId);
+                var val = cmd.ExecuteScalar();
+                return val == null ? 0m : Convert.ToDecimal(val);
+            }
+        }
+
+        private decimal GetQtyInCurrentCart(int saleId, int variantId)
+        {
+            using (var conn = Db.GetConnection())
+            using (var cmd = new SqlCommand(
+                "SELECT ISNULL(SUM(Qty),0) FROM dbo.SaleLine WHERE SaleId=@sid AND VariantId=@v", conn))
+            {
+                cmd.Parameters.AddWithValue("@sid", saleId);
+                cmd.Parameters.AddWithValue("@v", variantId);
+                var val = cmd.ExecuteScalar();
+                return val == null ? 0m : Convert.ToDecimal(val);
+            }
+        }
+
+        // --- UI NOTIFY HELPERS ---
+        private void Notify(string message)
+        {
+            // Label (server-rendered)
+            LblInfo.Text = message;
+
+            // Toast (client-side) with safe quote escaping
+            string safe = (message ?? "").Replace("\\", "\\\\").Replace("'", "\\'");
+            string js = $"try{{M&&M.toast&&M.toast({{html:'{safe}'}});}}catch(_{{}}){{}}";
+            ScriptManager.RegisterStartupScript(this, GetType(), "toast" + DateTime.UtcNow.Ticks, js, true);
+        }
+
+        [WebMethod]
+        public static List<SearchItem> SearchProducts(string q)
+        {
+            var list = new List<SearchItem>();
+            if (string.IsNullOrWhiteSpace(q)) return list;
+
+            using (var conn = Db.GetConnection())
+            using (var cmd = new SqlCommand(@"
+        ;WITH src AS (
+            SELECT TOP 10
+                v.VariantId,
+                v.Barcode,
+                v.VariantSku AS ProductCode,          -- <— here
+                ISNULL(p.Name,'') AS ProductName
+            FROM dbo.ProductVariant v
+            LEFT JOIN dbo.Product p ON p.ProductId = v.ProductId
+            WHERE v.IsActive = 1
+              AND (
+                    v.Barcode    LIKE @like OR
+                    v.VariantSku LIKE @like OR          -- <— here
+                    p.Name       LIKE @like OR
+                    TRY_CONVERT(INT, @q) = v.VariantId
+                  )
+            ORDER BY
+                CASE WHEN v.Barcode    = @q THEN 0 ELSE 1 END,
+                CASE WHEN v.VariantSku = @q THEN 0 ELSE 1 END,   -- <— here
+                CASE WHEN p.Name LIKE @like THEN 0 ELSE 1 END,
+                v.VariantId
+        )
+        SELECT VariantId, Barcode, ProductCode, ProductName
+        FROM src;", conn))
+            {
+                cmd.Parameters.AddWithValue("@q", q);
+                cmd.Parameters.AddWithValue("@like", "%" + q + "%");
+                using (var r = cmd.ExecuteReader())
+                {
+                    while (r.Read())
+                    {
+                        int variantId = (int)r["VariantId"];
+                        string barcode = r["Barcode"] as string;
+                        string code = r["ProductCode"] as string;
+                        string name = r["ProductName"] as string;
+
+                        string label = $"{(name ?? "Item")}"
+                                     + $"{(string.IsNullOrWhiteSpace(code) ? "" : " (" + code + ")")}"
+                                     + $"{(string.IsNullOrWhiteSpace(barcode) ? "" : " [" + barcode + "]")}"
+                                     + $"   #{variantId}";
+
+                        list.Add(new SearchItem { Label = label, VariantId = variantId });
+                    }
+                }
+            }
+            return list;
+        }
+
+        // ===== ITEMS VIEW =====
         protected void BtnClear_Click(object sender, EventArgs e)
         {
             Session.Remove("SaleId");
@@ -71,23 +258,63 @@ namespace BoutiquePOS.Web
             BindCartAndTotals();
             BindHeldBar();
             ShowItemsView();
+            UpMain.Update();
         }
 
         protected void BtnAdd_Click(object sender, EventArgs e)
         {
             try
             {
-                int variantId = ResolveVariant(TxtBarcode.Text.Trim());
-                decimal qty = ParseDecimal(TxtQty.Text, 1m);
                 int userId = ParseInt(TxtUserId.Text, 1);
+                decimal qty = ParseDecimal(TxtQty.Text, 1m);
+
+                int variantId = 0;
+                if (!string.IsNullOrWhiteSpace(HfVariantId.Value) && int.TryParse(HfVariantId.Value, out var vid) && vid > 0)
+                {
+                    variantId = vid;
+                }
+                else
+                {
+                    string raw = (Request.Form["TxtSearch"] ?? "").Trim();
+                    if (string.IsNullOrEmpty(raw))
+                        throw new Exception("Type barcode/code/id/name to search.");
+                    variantId = ResolveVariant(raw);   // your existing resolver
+                }
+
+                // === STOCK GUARD ===
+                int shopIdForStock = ParseInt(TxtShopId.Text, 1);
+                decimal onHand = GetOnHand(shopIdForStock, variantId);
+                decimal inCart = GetQtyInCurrentCart(SaleId, variantId);
+                decimal remaining = onHand - inCart;
+
+                if (remaining <= 0m)
+                {
+                    Notify($"Out of stock. On hand: {onHand:0.##}. Cannot add this item.");
+                    return;
+                }
+
+                if (qty > remaining)
+                {
+                    Notify($"Only {remaining:0.##} in stock. Reduce quantity to {remaining:0.##} or less.");
+                    return;
+                }
+                // === END STOCK GUARD ===
 
                 _sales.AddItem(SaleId, variantId, qty, null, 0, 0, null, userId);
                 BindCartAndTotals();
-                TxtBarcode.Text = ""; TxtQty.Text = "1";
+
+                // Clear inputs
+                HfVariantId.Value = "";
+                TxtQty.Text = "1";
+
+                // Inform remaining after add
+                decimal newInCart = GetQtyInCurrentCart(SaleId, variantId);
+                decimal newRemaining = Math.Max(0m, onHand - newInCart);
+                Notify($"Added ✔  Stock remaining: {newRemaining:0.##}");
             }
             catch (Exception ex)
             {
-                LblInfo.Text = "Add failed: " + ex.Message;
+                Notify("Add failed: " + ex.Message);
             }
         }
 
@@ -112,7 +339,6 @@ namespace BoutiquePOS.Web
                 }
                 else if (e.CommandName == "upd")
                 {
-                    // Read edited controls
                     GridViewRow row = GridCart.Rows[index];
                     var txtPrice = (TextBox)row.FindControl("TxtUnitPrice");
                     var txtPct = (TextBox)row.FindControl("TxtDiscPct");
@@ -122,9 +348,6 @@ namespace BoutiquePOS.Web
                     decimal discPct = ParseDecimal(txtPct.Text, 0m);
                     decimal discAmt = ParseDecimal(txtAmt.Text, 0m);
 
-                    // Business rules:
-                    // - If Disc % > 0, compute DiscountAmount from Pct and ignore entered amount
-                    // - Else use DiscountAmount as given (per unit amount)
                     using (var conn = Db.GetConnection())
                     using (var cmd = new SqlCommand(@"
                         UPDATE sl
@@ -147,13 +370,9 @@ namespace BoutiquePOS.Web
 
                 BindCartAndTotals();
             }
-            catch (Exception ex)
-            {
-                LblInfo.Text = "Update failed: " + ex.Message;
-            }
+            catch (Exception ex) { LblInfo.Text = "Update failed: " + ex.Message; }
         }
 
-        // Coupon support
         protected void BtnApplyCoupon_Click(object sender, EventArgs e)
         {
             try
@@ -218,16 +437,11 @@ namespace BoutiquePOS.Web
                 LblInfo.Text = "Coupon applied.";
             }
             catch (SqlException x) when (x.Number == 51001 || x.Number == 51002)
-            {
-                LblInfo.Text = "Coupon error: " + x.Message;
-            }
+            { LblInfo.Text = "Coupon error: " + x.Message; }
             catch (Exception ex)
-            {
-                LblInfo.Text = "Coupon failed: " + ex.Message;
-            }
+            { LblInfo.Text = "Coupon failed: " + ex.Message; }
         }
 
-        // Hold / Resume
         protected void BtnHold_Click(object sender, EventArgs e)
         {
             try
@@ -237,11 +451,9 @@ namespace BoutiquePOS.Web
                 BindCartAndTotals();
                 BindHeldBar();
                 LblInfo.Text = "Sale held. New sale started.";
+                UpMain.Update();
             }
-            catch (Exception ex)
-            {
-                LblInfo.Text = "Hold failed: " + ex.Message;
-            }
+            catch (Exception ex) { LblInfo.Text = "Hold failed: " + ex.Message; }
         }
 
         protected void BtnResume_Click(object sender, EventArgs e)
@@ -251,9 +463,37 @@ namespace BoutiquePOS.Web
 
         protected void Held_Command(object sender, CommandEventArgs e)
         {
-            if (e.CommandName == "resume")
+            try
             {
-                ResumeByDocNo(Convert.ToString(e.CommandArgument));
+                var doc = Convert.ToString(e.CommandArgument);
+                if (string.IsNullOrWhiteSpace(doc)) return;
+
+                if (e.CommandName == "resume")
+                {
+                    ResumeByDocNo(doc);
+                    return;
+                }
+
+                if (e.CommandName == "cancel")
+                {
+                    using (var conn = Db.GetConnection())
+                    using (var cmd = new SqlCommand(@"
+                        UPDATE dbo.Sale 
+                           SET Status='CANCELLED'
+                         WHERE DocNo=@doc AND Status='OPEN' AND SaleId<>@sid;", conn))
+                    {
+                        cmd.Parameters.AddWithValue("@doc", doc);
+                        cmd.Parameters.AddWithValue("@sid", SaleId);
+                        int n = cmd.ExecuteNonQuery();
+                        LblInfo.Text = n > 0 ? $"Held sale {doc} cancelled." : "Nothing to cancel.";
+                    }
+                    BindHeldBar();
+                    UpMain.Update();
+                }
+            }
+            catch (Exception ex)
+            {
+                LblInfo.Text = "Held action failed: " + ex.Message;
             }
         }
 
@@ -274,23 +514,24 @@ namespace BoutiquePOS.Web
                 BindCartAndTotals();
                 BindHeldBar();
                 LblInfo.Text = "Sale resumed: " + doc;
+                UpMain.Update();
             }
-            catch (Exception ex)
-            {
-                LblInfo.Text = "Resume failed: " + ex.Message;
-            }
+            catch (Exception ex) { LblInfo.Text = "Resume failed: " + ex.Message; }
         }
 
         protected void BtnProceed_Click(object sender, EventArgs e)
         {
             BindPaymentSummary();
-            BindHeldBar(); // keep bar visible/updated
             ShowPayView();
-            UpdateChangeDue();
+            UpMain.Update();   // render Pay view so client JS can open cash modal
         }
 
-        // ---------- PAYMENT (no partials) ----------
-        protected void BtnBackToItems_Click(object sender, EventArgs e) => ShowItemsView();
+        // ===== PAYMENT VIEW (no partials) =====
+        protected void BtnBackToItems_Click(object sender, EventArgs e)
+        {
+            ShowItemsView();
+            UpMain.Update();
+        }
 
         protected void BtnFinalize_Click(object sender, EventArgs e)
         {
@@ -298,7 +539,7 @@ namespace BoutiquePOS.Web
             {
                 int userId = ParseInt(TxtUserId.Text, 1);
 
-                // 1) Optionally apply Gift Card first
+                // Gift card first (optional)
                 decimal gcAmt = ParseDecimalOrZero(TxtGiftAmount.Text);
                 string gcCode = string.IsNullOrWhiteSpace(TxtGiftCode.Text) ? null : TxtGiftCode.Text.Trim();
                 if (gcCode != null && gcAmt > 0)
@@ -306,7 +547,7 @@ namespace BoutiquePOS.Web
                     _sales.AddPayment(SaleId, "GIFT_CARD", gcAmt, null, gcCode, userId);
                 }
 
-                // Refresh totals to know updated balance
+                // Current balance
                 decimal balanceDue;
                 using (var conn = Db.GetConnection())
                 using (var cmd = new SqlCommand("SELECT BalanceDue FROM dbo.Sale WHERE SaleId=@sid", conn))
@@ -315,7 +556,7 @@ namespace BoutiquePOS.Web
                     balanceDue = Convert.ToDecimal(cmd.ExecuteScalar() ?? 0m);
                 }
 
-                // 2) Cash received must cover remaining balance (no partials)
+                // No partials
                 decimal cashReceived = ParseDecimalOrZero(TxtCashReceived.Text);
                 if (cashReceived < balanceDue)
                 {
@@ -323,20 +564,20 @@ namespace BoutiquePOS.Web
                     return;
                 }
 
-                // Apply just enough cash to cover balance
+                // Apply exact cash to cover balance
                 if (balanceDue > 0)
                 {
                     _sales.AddPayment(SaleId, "CASH", balanceDue, null, null, userId);
                 }
 
-                // Compute change (if any) and show
+                // Change
                 var change = Math.Max(0m, cashReceived - balanceDue);
                 LblChangeDue.Text = change.ToString("n2");
 
-                // 3) Finalize
+                // Finalize
                 _sales.FinalizeSale(SaleId, userId);
 
-                // Save a simple printable receipt (as before)
+                // Optional: store a simple printable receipt row
                 using (var conn = Db.GetConnection())
                 using (var cmd = new SqlCommand(@"
                     DECLARE @html NVARCHAR(MAX) =
@@ -346,7 +587,6 @@ namespace BoutiquePOS.Web
                     N'<div>Total (PKR): ₨ ' + FORMAT((SELECT Total FROM dbo.Sale WHERE SaleId=@sid),'N2') + N'</div>' +
                     N'<div>Shukriya!</div>' +
                     N'</body></html>';
-
                     INSERT INTO dbo.Receipt (SaleId, Channel, PayloadFormat, Payload, SentTo)
                     VALUES (@sid, 'PRINT', 'HTML', @html, NULL);
                 ", conn))
@@ -355,22 +595,48 @@ namespace BoutiquePOS.Web
                     cmd.ExecuteNonQuery();
                 }
 
+                // Show toast and open receipt to print
+                int completedSaleId = SaleId;
+                string docNo = "";
+                using (var conn = Db.GetConnection())
+                using (var cmd = new SqlCommand("SELECT DocNo FROM dbo.Sale WHERE SaleId=@sid", conn))
+                {
+                    cmd.Parameters.AddWithValue("@sid", completedSaleId);
+                    docNo = Convert.ToString(cmd.ExecuteScalar() ?? "");
+                }
+
+                string js = $@"
+  (function(){{
+    M.toast({{html:'Sale {docNo} completed. Printing…', displayLength: 2000}});
+    var url = 'Receipt.aspx?sid={completedSaleId}&print=1&return=PosRegister.aspx';
+    // Try popup (best UX for cashier)
+    var w = window.open(url, 'receiptWin', 'popup=true');
+    if (w && !w.closed) {{
+      try {{ w.focus(); }} catch(_){{
+        // ignore
+      }}
+    }} else {{
+      // Fallback for fullscreen/popup-blocked: navigate same tab
+      window.location.href = url;
+    }}
+  }})();";
+                ScriptManager.RegisterStartupScript(this, GetType(), "saleDonePrint", js, true);
+
+
                 P_Info.Text = "Sale completed ✔ Receipt saved. Change due: ₨ " + change.ToString("n2");
 
-                // Reset to new sale
+                // Reset for next sale
                 Session.Remove("SaleId");
                 EnsureOpenSale();
                 BindCartAndTotals();
                 BindHeldBar();
                 ShowItemsView();
+                UpMain.Update();
             }
-            catch (Exception ex)
-            {
-                P_Info.Text = "Complete failed: " + ex.Message;
-            }
+            catch (Exception ex) { P_Info.Text = "Complete failed: " + ex.Message; }
         }
 
-        // ---------- DATA BIND HELPERS ----------
+        // ===== bind helpers =====
         private void BindCartAndTotals()
         {
             using (var conn = Db.GetConnection())
@@ -447,10 +713,8 @@ namespace BoutiquePOS.Web
                 var table = new DataTable();
                 da.Fill(table);
 
-                RptHeld.DataSource = table;
-                RptHeld.DataBind();
-                RptHeld2.DataSource = table;
-                RptHeld2.DataBind();
+                RptHeld.DataSource = table; RptHeld.DataBind();
+                RptHeld2.DataSource = table; RptHeld2.DataBind();
 
                 bool any = table.Rows.Count > 0;
                 LblHeldEmpty.Text = any ? "" : "No held sales.";
@@ -458,34 +722,51 @@ namespace BoutiquePOS.Web
             }
         }
 
-        private void UpdateChangeDue()
-        {
-            // For info only before finalize; actual change is computed after validating full coverage
-            decimal received = ParseDecimalOrZero(TxtCashReceived.Text);
-            decimal balance = 0m;
-            decimal.TryParse(P_Balance.Text, out balance);
-            var change = Math.Max(0m, received - balance);
-            LblChangeDue.Text = change.ToString("n2");
-        }
-
         private void ShowItemsView() { Mv.ActiveViewIndex = 0; }
         private void ShowPayView() { Mv.ActiveViewIndex = 1; }
 
-        // Resolve Variant by barcode or direct VariantId input
         private int ResolveVariant(string input)
         {
-            if (int.TryParse(input, out var variantId))
-                return variantId;
+            if (string.IsNullOrWhiteSpace(input)) throw new Exception("Empty search.");
+            if (int.TryParse(input, out var variantIdFromId))
+                return variantIdFromId;
 
             using (var conn = Db.GetConnection())
-            using (var cmd = new SqlCommand("SELECT VariantId FROM dbo.ProductVariant WHERE Barcode=@b AND IsActive=1", conn))
             {
-                cmd.Parameters.AddWithValue("@b", input);
-                var v = cmd.ExecuteScalar();
-                if (v == null) throw new Exception("Barcode not found");
-                return Convert.ToInt32(v);
+                // try barcode exact
+                using (var cmd = new SqlCommand("SELECT VariantId FROM dbo.ProductVariant WHERE Barcode=@b AND IsActive=1", conn))
+                {
+                    cmd.Parameters.AddWithValue("@b", input);
+                    var v = cmd.ExecuteScalar();
+                    if (v != null) return Convert.ToInt32(v);
+                }
+                // try VariantSku exact
+                // try VariantSku exact (was Sku)
+                using (var cmd = new SqlCommand(
+                    "SELECT TOP 1 VariantId FROM dbo.ProductVariant WHERE VariantSku=@c AND IsActive=1 ORDER BY VariantId", conn))
+                {
+                    cmd.Parameters.AddWithValue("@c", input);
+                    var v = cmd.ExecuteScalar();
+                    if (v != null) return Convert.ToInt32(v);
+                }
+
+                // try name contains
+                using (var cmd = new SqlCommand(@"
+            SELECT TOP 1 v.VariantId
+            FROM dbo.ProductVariant v
+            JOIN dbo.Product p ON p.ProductId=v.ProductId
+            WHERE v.IsActive=1 AND p.Name LIKE @like
+            ORDER BY v.VariantId;", conn))
+                {
+                    cmd.Parameters.AddWithValue("@like", "%" + input + "%");
+                    var v = cmd.ExecuteScalar();
+                    if (v != null) return Convert.ToInt32(v);
+                }
             }
+            throw new Exception("Item not found for given text.");
         }
+
+
 
         private static int ParseInt(string s, int fallback) => int.TryParse(s, out var v) ? v : fallback;
         private static decimal ParseDecimal(string s, decimal fallback) => decimal.TryParse(s, out var v) ? v : fallback;

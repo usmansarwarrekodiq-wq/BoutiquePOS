@@ -7,11 +7,72 @@
     <!-- Materialize CSS & Icons -->
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet" />
     <link href="https://cdnjs.cloudflare.com/ajax/libs/materialize/1.0.0/css/materialize.min.css" rel="stylesheet" />
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/materialize/1.0.0/css/materialize.min.css" rel="stylesheet" />
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/materialize/1.0.0/js/materialize.min.js"></script>
+<script>document.addEventListener('DOMContentLoaded', function () { M.AutoInit(); });</script>
+
 
     <!-- Page-level head injections -->
     <asp:ContentPlaceHolder ID="HeadContent" runat="server" />
 
     <style>
+        /* ==== Global Materialize prefix fixes for all forms ==== */
+/* Keep icon aligned and make room for inputs, selects, labels, and messages */
+.input-field i.prefix { 
+  left: 0; 
+  top: .75rem;               /* keeps the icon vertically centered */
+}
+
+.input-field input[type=text],
+.input-field input[type=password],
+.input-field input[type=email],
+.input-field input[type=tel],
+.input-field input[type=number],
+.input-field textarea,
+.select-wrapper input.select-dropdown {
+  margin-left: 3rem !important;   /* space for the icon */
+}
+
+/* Browser-default selects used in WebForms (e.g., DropDownList CssClass="browser-default") */
+.input-field .prefix ~ select.browser-default,
+.input-field .prefix ~ .browser-default {
+  margin-left: 3rem !important;   /* align native selects with prefix */
+}
+
+/* Labels should start after the icon as well */
+.input-field label {
+  left: 3rem !important;
+}
+
+/* Validation messages / helper text alignment next to prefixed fields */
+.input-field .helper-text,
+.val-msg {
+  margin-left: 3rem;
+}
+
+/* Grid search bars often use a prefix icon outside .input-field */
+.search-row .input-field i.prefix { top: .5rem; }
+
+/* Tighter left margin on small screens */
+@media (max-width: 600px){
+  .input-field input[type=text],
+  .input-field input[type=password],
+  .input-field input[type=email],
+  .input-field input[type=tel],
+  .input-field input[type=number],
+  .input-field textarea,
+  .select-wrapper input.select-dropdown,
+  .input-field .prefix ~ select.browser-default,
+  .input-field .prefix ~ .browser-default,
+  .input-field label,
+  .input-field .helper-text,
+  .val-msg {
+    margin-left: 2.6rem !important;
+    left: 2.6rem !important;
+  }
+}
+
         /* ===== Branding & layout ===== */
         :root {
             --brand-primary:#00695c;    /* teal darken-3 */
@@ -123,6 +184,8 @@ body.register-fullscreen footer.page-footer { display: none !important; }
 </head>
 <body>
     <form id="form1" runat="server">
+            <asp:ScriptManager ID="ScriptManager1" runat="server" EnablePageMethods="true" />
+
 
         <!-- ===== Top App Bar ===== -->
         <nav class="app-bar">
@@ -130,7 +193,7 @@ body.register-fullscreen footer.page-footer { display: none !important; }
                 <a href="#" data-target="mobile-nav" class="sidenav-trigger show-on-medium-and-down" aria-label="Open Menu">
                     <i class="material-icons">menu</i>
                 </a>
-                <a href="Default.aspx" class="brand-logo" style="padding-left:16px;">Boutique POS</a>
+                <a href="Default.aspx" class="brand-logo" style="padding-left:1spx;">Boutique POS</a>
 
                 <!-- Right actions -->
                 <ul class="right app-actions hide-on-small-only" style="padding-right:10px;">
@@ -143,7 +206,12 @@ body.register-fullscreen footer.page-footer { display: none !important; }
                         <a class="btn-flat dropdown-trigger" href="#!" data-target="user-menu">
                             <i class="material-icons left">account_circle</i>Admin<i class="material-icons right">expand_more</i>
                         </a>
+                        <asp:Label ID="LblUser" runat="server" />
+&nbsp;&nbsp;|&nbsp;&nbsp;
+<asp:Label ID="LblShop" runat="server" />
+
                     </li>
+
                 </ul>
             </div>
         </nav>
@@ -179,6 +247,9 @@ body.register-fullscreen footer.page-footer { display: none !important; }
             <li><a href="PosRegister.aspx" class="waves-effect"><i class="material-icons">point_of_sale</i>Register</a></li>
             <li><a href="Returns.aspx" class="waves-effect"><i class="material-icons">assignment_return</i>Returns</a></li>
             <li><a href="Shifts.aspx" class="waves-effect"><i class="material-icons">payments</i>Shifts & Cash</a></li>
+            <li><a href="Products.aspx"><i class="material-icons">inventory_2</i> Products</a></li>
+
+
 
             <li class="menu-title">Catalog & Inventory</li>
             <li><a href="Products.aspx" class="waves-effect"><i class="material-icons">inventory_2</i>Products</a></li>
@@ -229,7 +300,19 @@ body.register-fullscreen footer.page-footer { display: none !important; }
             <li><a href="GiftCards.aspx" class="waves-effect"><i class="material-icons">card_giftcard</i>Gift Cards</a></li>
 
             <li class="menu-title">Reports & Settings</li>
-            <li><a href="Reports.aspx" class="waves-effect"><i class="material-icons">insights</i>Reports</a></li>
+          <li class="menu-title">Reports</li>
+<li><a href="Reports/SalesSummaryReport.aspx" class="waves-effect"><i class="material-icons">insights</i>Sales Summary</a></li>
+<li><a href="Reports/SalesByProductReport.aspx" class="waves-effect"><i class="material-icons">inventory_2</i>Sales by Product</a></li>
+<li><a href="Reports/TaxSummaryReport.aspx" class="waves-effect"><i class="material-icons">request_quote</i>Tax Summary</a></li>
+<li><a href="Reports/PaymentsBreakdownReport.aspx" class="waves-effect"><i class="material-icons">payments</i>Payments Breakdown</a></li>
+<li><a href="Reports/StockOnHandReport.aspx" class="waves-effect"><i class="material-icons">assessment</i>Stock On Hand &amp; Valuation</a></li>
+<li><a href="Reports/StockMovementsReport.aspx" class="waves-effect"><i class="material-icons">swap_horiz</i>Stock Movements</a></li>
+<li><a href="Reports/PurchaseOrdersReport.aspx" class="waves-effect"><i class="material-icons">local_shipping</i>Purchase Orders</a></li>
+<li><a href="Reports/GiftCardsReport.aspx" class="waves-effect"><i class="material-icons">card_giftcard</i>Gift Cards</a></li>
+<li><a href="Reports/LoyaltyReport.aspx" class="waves-effect"><i class="material-icons">stars</i>Loyalty</a></li>
+<li><a href="Reports/ReturnsReport.aspx" class="waves-effect"><i class="material-icons">assignment_return</i>Returns Analysis</a></li>
+<li><a href="Reports/ZReadReport.aspx" class="waves-effect"><i class="material-icons">receipt_long</i>Z-Read / X-Read</a></li>
+
             <li><a href="Users.aspx" class="waves-effect"><i class="material-icons">admin_panel_settings</i>Users & Roles</a></li>
             <li><a href="Settings.aspx" class="waves-effect"><i class="material-icons">settings</i>Settings</a></li>
 

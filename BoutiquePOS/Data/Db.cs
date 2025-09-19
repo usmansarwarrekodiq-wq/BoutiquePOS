@@ -16,7 +16,11 @@ namespace BoutiquePOS.Data
             conn.Open();
             return conn;
         }
-
+        public static void EnsureOpen(SqlConnection con)
+        {
+            if (con.State != ConnectionState.Open)
+               Db.EnsureOpen(con);
+        }
         public static SqlCommand Proc(SqlConnection conn, string procName)
         {
             var cmd = new SqlCommand(procName, conn);
